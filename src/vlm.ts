@@ -11,7 +11,7 @@ export interface Verdict {
   reason: string;
 }
 
-const USE_MOCK = true; // API 결제 후 false로
+const USE_MOCK = false;
 
 // 스크린샷과 스텝을 받아 대상 좌표와 판정 반환
 export async function judge(shotPath: string, step: Step): Promise<Verdict> {
@@ -42,7 +42,7 @@ async function realJudge(shotPath: string, step: Step): Promise<Verdict> {
 이 화면에서 대상 요소의 좌표와 판정을 반환하라.`;
 
   const resp = await client.messages.create({
-    model: "claude-opus-4-8",
+    model: "claude-haiku-4-5-20251001",
     max_tokens: 1024,
     system: SYSTEM_PROMPT,
     messages: [{

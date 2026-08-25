@@ -1,10 +1,15 @@
+import * as dotenv from "dotenv";
+import * as path from "path";
 import { app, BrowserWindow, ipcMain, dialog } from "electron";
 import { getDevices, screenshot, hasDevice, dumpTree, parseElements } from "./adb";
 import { loadScenario } from "./scenario";
 import { runScenario } from "./agent";
 import { writeReport } from "./report";
 import { mkdir } from "fs/promises";
-import * as path from "path";
+import { judge } from "./vlm";
+
+// .env 로드. 다른 모듈보다 먼저 실행되어야 함
+dotenv.config({ path: path.join(__dirname, "../.env") });
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -65,6 +70,30 @@ ipcMain.handle("inspect-tree", async () => {
   }
   const elements = parseElements(await dumpTree());
   return { ok: true, elements };
+});
+
+// API 연결 확인. 스크린샷 한 장으로 단발 호출
+ipcMain.handle("test-api", async () => {
+  if (!(await hasDevice())) {
+    return { ok: false, message: "연결된 기기가 없습니다." };
+  }
+  const shotPath = path.join(__dirname, "../reports", `apitest_${Date.now()}.png`);
+  await mkdir(path.join(__dirname, "../reports"), { recursive: true });
+  await screenshot(shotPath);
+
+  const testStep = {
+    name: "API 연결 확인",
+    actionHint: "버튼",
+    actionType: "tap" as const,
+    expect: "화면이 정상 표시됨",
+  };
+
+  try {
+    const v = await judge(shotPath, testStep);
+    return { ok: true, result: v };
+  } catch (e) {
+    return { ok: false, message: String(e) };
+  }
 });
 
 app.whenReady().then(createWindow);

@@ -23,6 +23,7 @@
       <button id="load">시나리오 불러오기</button>
       <button id="run">시나리오 실행</button>
       <button id="inspect">트리 확인</button>
+      <button id="apitest">API 연결 확인</button>
     </div>
 
     <ul id="devices"></ul>
@@ -126,6 +127,19 @@
         for (const e of res.elements) {
           log.innerHTML += `<div style="color:#9ca3af">"${e.label}" → [${e.center[0]}, ${e.center[1]}]</div>`;
         }
+      });
+
+      // API 호출
+      document.getElementById("apitest").addEventListener("click", async () => {
+        const log = document.getElementById("log");
+        log.innerHTML = `<div style="color:#fbbf24">API 호출 중...</div>`;
+        const res = await window.api.testApi();
+        if (!res.ok) {
+          log.innerHTML = `<div style="color:#f87171">실패: ${res.message}</div>`;
+          return;
+        }
+        log.innerHTML = `<div style="color:#4ade80">연결 성공</div>` +
+          `<div style="color:#9ca3af">${JSON.stringify(res.result, null, 2)}</div>`;
       });
     </script>
   </body>

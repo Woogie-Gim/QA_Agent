@@ -12,4 +12,5 @@ contextBridge.exposeInMainWorld("api", {
   onStepProgress: (cb: (r: StepResult) => void) =>
     ipcRenderer.on("step-progress", (_e, r) => cb(r)),
   inspectTree: () => ipcRenderer.invoke("inspect-tree"),
+  testApi: () => ipcRenderer.invoke("test-api"),
 });
