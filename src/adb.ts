@@ -77,3 +77,11 @@ export async function inputText(text: string): Promise<void> {
 export async function wait(seconds: number): Promise<void> {
   await sleep(seconds * 1000);
 }
+
+// 기기 화면 해상도 반환
+export async function getScreenSize(): Promise<{ width: number; height: number }> {
+  const out = await adb(["shell", "wm", "size"]);
+  const m = out.match(/(\d+)x(\d+)/);
+  if (!m) return { width: 1080, height: 2400 };
+  return { width: Number(m[1]), height: Number(m[2]) };
+}

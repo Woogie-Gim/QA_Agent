@@ -4,142 +4,226 @@
     <meta charset="UTF-8" />
     <title>QA Agent</title>
     <style>
-      body { font-family: "Segoe UI", sans-serif; background: #1a1a1a; color: #e0e0e0; padding: 20px; margin: 0; }
-      h1 { color: #60a5fa; margin-bottom: 16px; }
-      .toolbar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
-      button { background: #2563eb; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; }
-      button:hover { background: #1d4ed8; }
-      #devices { list-style: none; padding: 0; color: #9ca3af; }
-      #log { background: #0d0d0d; padding: 12px; border-radius: 6px; font-family: monospace; font-size: 13px; height: 300px; overflow-y: auto; margin-top: 12px; }
-      #scenario { background: #0d0d0d; padding: 12px; border-radius: 6px; font-size: 12px; max-height: 200px; overflow-y: auto; color: #9ca3af; }
-      img#preview { max-width: 280px; border-radius: 6px; margin-top: 12px; display: none; }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        font-family: "Segoe UI", sans-serif;
+        background: #16181d; color: #e5e7eb;
+        padding: 16px; display: flex; flex-direction: column; gap: 12px;
+      }
+
+      /* 헤더 */
+      header { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+      h1 { color: #60a5fa; font-size: 20px; margin: 0; }
+      .device-badge {
+        font-size: 12px; color: #9ca3af; background: #1f2329;
+        padding: 4px 10px; border-radius: 999px; border: 1px solid #2d3239;
+      }
+      .device-badge.on { color: #4ade80; border-color: #14532d; }
+
+      /* 툴바 */
+      .toolbar { display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+      button {
+        background: #1f2329; color: #d1d5db; border: 1px solid #2d3239;
+        padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px;
+        transition: all .15s;
+      }
+      button:hover { background: #2d3239; color: #fff; }
+      button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+      button.primary:hover { background: #1d4ed8; }
+      button:disabled { opacity: .5; cursor: not-allowed; }
+
+      /* 2단 레이아웃 */
+      .main { display: flex; gap: 12px; flex: 1; min-height: 0; }
+      .col-left { width: 340px; display: flex; flex-direction: column; gap: 12px; flex-shrink: 0; }
+      .col-right { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+      .panel {
+        background: #1a1d23; border: 1px solid #2d3239; border-radius: 8px;
+        display: flex; flex-direction: column; min-height: 0;
+      }
+      .panel-title {
+        font-size: 12px; color: #9ca3af; padding: 8px 12px;
+        border-bottom: 1px solid #2d3239; flex-shrink: 0;
+        display: flex; justify-content: space-between; align-items: center;
+      }
+      .panel-body { padding: 12px; overflow-y: auto; flex: 1; min-height: 0; }
+
+      /* 스크린샷 */
+      #preview-wrap { position: relative; display: inline-block; }
+      #preview { max-width: 100%; border-radius: 4px; display: none; }
+      #tap-dot {
+        position: absolute; width: 14px; height: 14px; background: #ef4444;
+        border: 2px solid #fff; border-radius: 50%;
+        transform: translate(-50%, -50%); display: none; pointer-events: none;
+        box-shadow: 0 0 8px rgba(239,68,68,.8);
+      }
+      .empty { color: #4b5563; font-size: 12px; text-align: center; padding: 24px 0; }
+
+      /* 로그 */
+      #log { font-family: Consolas, monospace; font-size: 12px; line-height: 1.7; }
+      #log div { padding: 1px 0; }
+
+      /* 시나리오 */
+      #scenario { font-family: Consolas, monospace; font-size: 11px; color: #6b7280; margin: 0; white-space: pre-wrap; }
+
+      /* 요약 배지 */
+      .summary { display: flex; gap: 6px; }
+      .badge { font-size: 11px; padding: 2px 8px; border-radius: 4px; }
+      .badge.pass { background: #14532d; color: #4ade80; }
+      .badge.fail { background: #7f1d1d; color: #f87171; }
     </style>
   </head>
   <body>
-    <h1>QA Agent</h1>
+    <header>
+      <h1>QA Agent</h1>
+      <span id="device-badge" class="device-badge">기기 미확인</span>
+    </header>
+
     <div class="toolbar">
       <button id="check">기기 확인</button>
       <button id="shot">스크린샷</button>
-      <button id="load">시나리오 불러오기</button>
-      <button id="run">시나리오 실행</button>
       <button id="inspect">트리 확인</button>
       <button id="apitest">API 연결 확인</button>
+      <button id="load">시나리오 불러오기</button>
+      <button id="run" class="primary">시나리오 실행</button>
     </div>
 
-    <ul id="devices"></ul>
-    <div id="preview-wrap" style="position: relative; display: inline-block; margin-top: 12px;">
-      <img id="preview" style="max-width: 280px; border-radius: 6px; display: none;" />
-      <div id="tap-dot" style="position: absolute; width: 12px; height: 12px; background: red; border: 2px solid white; border-radius: 50%; transform: translate(-50%, -50%); display: none; pointer-events: none;"></div>
+    <div class="main">
+      <div class="col-left">
+        <div class="panel" style="flex: 1;">
+          <div class="panel-title">화면 미리보기</div>
+          <div class="panel-body" style="text-align: center;">
+            <div id="preview-wrap">
+              <img id="preview" />
+              <div id="tap-dot"></div>
+            </div>
+            <div id="preview-empty" class="empty">스크린샷 없음</div>
+          </div>
+        </div>
+        <div class="panel" style="height: 200px;">
+          <div class="panel-title">시나리오</div>
+          <div class="panel-body"><pre id="scenario">불러온 시나리오 없음</pre></div>
+        </div>
+      </div>
+
+      <div class="col-right">
+        <div class="panel" style="flex: 1;">
+          <div class="panel-title">
+            <span>실행 로그</span>
+            <span id="summary" class="summary"></span>
+          </div>
+          <div class="panel-body"><div id="log"></div></div>
+        </div>
+      </div>
     </div>
-    <div id="log"></div>
-    <pre id="scenario"></pre>
 
     <script>
       let loadedScenario = null;
+      const $ = (id) => document.getElementById(id);
 
-      // 기기 확인 (어제 코드 그대로)
-      document.getElementById("check").addEventListener("click", async () => {
+      // 로그 한 줄 추가
+      function addLog(text, color) {
+        const log = $("log");
+        log.innerHTML += `<div style="color:${color}">${text}</div>`;
+        log.parentElement.scrollTop = log.parentElement.scrollHeight;
+      }
+
+      // 스크린샷 표시. 좌표 주면 탭 위치 점 표시
+      function showShot(shotPath, x, y) {
+        const img = $("preview");
+        const dot = $("tap-dot");
+        $("preview-empty").style.display = "none";
+        dot.style.display = "none";
+
+        const place = () => {
+          if (x == null) return;
+          // 표시 크기 대비 실제 해상도 비율로 환산
+          const scaleX = img.clientWidth / img.naturalWidth;
+          const scaleY = img.clientHeight / img.naturalHeight;
+          dot.style.left = (img.offsetLeft + x * scaleX) + "px";
+          dot.style.top = (img.offsetTop + y * scaleY) + "px";
+          dot.style.display = "block";
+        };
+
+        img.onload = place;
+        img.src = "file://" + shotPath + "?t=" + Date.now();
+        img.style.display = "block";
+        // 캐시된 경우 onload가 안 불릴 수 있어 즉시 한 번 더 시도
+        if (img.complete && img.naturalWidth) place();
+      }
+
+      $("check").addEventListener("click", async () => {
         const devices = await window.api.getDevices();
-        const ul = document.getElementById("devices");
-        ul.innerHTML = devices.length ? "" : "<li>연결된 기기 없음</li>";
-        for (const d of devices) {
-          const li = document.createElement("li");
-          li.textContent = "기기: " + d;
-          ul.appendChild(li);
+        const badge = $("device-badge");
+        if (devices.length) {
+          badge.textContent = "기기: " + devices.join(", ");
+          badge.classList.add("on");
+        } else {
+          badge.textContent = "연결된 기기 없음";
+          badge.classList.remove("on");
         }
       });
 
-      // 스크린샷 찍고 미리보기 표시
-      document.getElementById("shot").addEventListener("click", async () => {
+      $("shot").addEventListener("click", async () => {
         const res = await window.api.screenshot();
-        if (!res.ok) { alert(res.message); return; }
-        const img = document.getElementById("preview");
-        img.src = "file://" + res.path + "?t=" + Date.now();
-        img.style.display = "block";
+        if (!res.ok) { addLog("스크린샷 실패: " + res.message, "#f87171"); return; }
+        showShot(res.path, null);
       });
 
-      // 불러오기 버튼에서 시나리오를 변수에 저장해두기 (기존 load 핸들러 수정)
-      document.getElementById("load").addEventListener("click", async () => {
+      $("load").addEventListener("click", async () => {
         const scenario = await window.api.loadScenario();
         if (!scenario) return;
         loadedScenario = scenario;
-        document.getElementById("scenario").textContent = JSON.stringify(scenario, null, 2);
+        $("scenario").textContent = JSON.stringify(scenario, null, 2);
+        addLog(`시나리오 로드: ${scenario.name} (${scenario.steps.length}스텝)`, "#60a5fa");
       });
 
-      // 실시간 진행 로그 수신
-      window.api.onStepProgress((r) => {
-        const log = document.getElementById("log");
-        const color = r.verdict === "PASS" ? "#4ade80" : "#f87171";
-        log.innerHTML += `<div style="color:${color}">[${r.verdict}] 스텝${r.step} ${r.name} — ${r.reason}</div>`;
-        log.scrollTop = log.scrollHeight;
-
-        // 좌표 있으면 스크린샷에 탭 위치 표시
-        if (r.screenshot && r.x != null) {
-          showTapPoint(r.screenshot, r.x, r.y);
+      $("inspect").addEventListener("click", async () => {
+        const res = await window.api.inspectTree();
+        if (!res.ok) { addLog(res.message, "#f87171"); return; }
+        $("log").innerHTML = "";
+        addLog(`현재 화면 요소 ${res.elements.length}개`, "#fbbf24");
+        for (const e of res.elements) {
+          addLog(`"${e.label}" → [${e.center[0]}, ${e.center[1]}]`, "#9ca3af");
         }
       });
 
-      // 스크린샷 위에 탭 좌표를 빨간 점으로 표시
-      function showTapPoint(shotPath, x, y) {
-        const wrap = document.getElementById("preview-wrap");
-        const img = document.getElementById("preview");
-        img.onload = () => {
-          // 실제 이미지 해상도 대비 표시 크기 비율로 점 위치 환산
-          const scaleX = img.clientWidth / img.naturalWidth;
-          const scaleY = img.clientHeight / img.naturalHeight;
-          const dot = document.getElementById("tap-dot");
-          dot.style.left = (x * scaleX) + "px";
-          dot.style.top = (y * scaleY) + "px";
-          dot.style.display = "block";
-        };
-        img.src = "file://" + shotPath + "?t=" + Date.now();
-        img.style.display = "block";
-      }
+      $("apitest").addEventListener("click", async () => {
+        $("log").innerHTML = "";
+        addLog("API 호출 중...", "#fbbf24");
+        const res = await window.api.testApi();
+        if (!res.ok) { addLog("실패: " + res.message, "#f87171"); return; }
+        addLog("연결 성공", "#4ade80");
+        addLog(JSON.stringify(res.result, null, 2), "#9ca3af");
+      });
 
-      // 실행 버튼
-      document.getElementById("run").addEventListener("click", async () => {
-        if (!loadedScenario) { alert("먼저 시나리오를 불러오세요."); return; }
+      // 스텝 진행 실시간 수신
+      window.api.onStepProgress((r) => {
+        const color = r.verdict === "PASS" ? "#4ade80" : "#f87171";
+        const coord = r.x != null ? ` [${r.x}, ${r.y}]` : "";
+        addLog(`[${r.verdict}] 스텝${r.step} ${r.name}${coord} — ${r.reason}`, color);
+        if (r.screenshot && r.x != null) showShot(r.screenshot, r.x, r.y);
+      });
 
-        // 실행 중 버튼 비활성화. 중복 실행 방지
-        const runBtn = document.getElementById("run");
-        runBtn.disabled = true;
-        runBtn.textContent = "실행 중...";
-
-        document.getElementById("log").innerHTML = "";
+      $("run").addEventListener("click", async () => {
+        if (!loadedScenario) { addLog("먼저 시나리오를 불러오세요.", "#fbbf24"); return; }
+        const btn = $("run");
+        btn.disabled = true;
+        btn.textContent = "실행 중...";
+        $("log").innerHTML = "";
+        $("summary").innerHTML = "";
         try {
           const { report } = await window.api.runScenario(loadedScenario);
-          const log = document.getElementById("log");
-          log.innerHTML += `<div style="color:#fbbf24">완료: 전체 ${report.total} / PASS ${report.pass} / FAIL ${report.fail}</div>`;
-          log.innerHTML += `<div style="color:#60a5fa">리포트: ${report.path}</div>`;
+          addLog(`완료: 전체 ${report.total}`, "#fbbf24");
+          addLog(`리포트: ${report.path}`, "#60a5fa");
+          $("summary").innerHTML =
+            `<span class="badge pass">PASS ${report.pass}</span>` +
+            `<span class="badge fail">FAIL ${report.fail}</span>`;
         } finally {
-          // 성공/실패 관계없이 버튼 복구
-          runBtn.disabled = false;
-          runBtn.textContent = "시나리오 실행";
+          btn.disabled = false;
+          btn.textContent = "시나리오 실행";
         }
-      });
-      
-      // 트리 확인 버튼
-      document.getElementById("inspect").addEventListener("click", async () => {
-        const res = await window.api.inspectTree();
-        const log = document.getElementById("log");
-        if (!res.ok) { alert(res.message); return; }
-        log.innerHTML = `<div style="color:#fbbf24">현재 화면 요소 ${res.elements.length}개</div>`;
-        for (const e of res.elements) {
-          log.innerHTML += `<div style="color:#9ca3af">"${e.label}" → [${e.center[0]}, ${e.center[1]}]</div>`;
-        }
-      });
-
-      // API 호출
-      document.getElementById("apitest").addEventListener("click", async () => {
-        const log = document.getElementById("log");
-        log.innerHTML = `<div style="color:#fbbf24">API 호출 중...</div>`;
-        const res = await window.api.testApi();
-        if (!res.ok) {
-          log.innerHTML = `<div style="color:#f87171">실패: ${res.message}</div>`;
-          return;
-        }
-        log.innerHTML = `<div style="color:#4ade80">연결 성공</div>` +
-          `<div style="color:#9ca3af">${JSON.stringify(res.result, null, 2)}</div>`;
       });
     </script>
   </body>

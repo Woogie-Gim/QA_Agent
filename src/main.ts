@@ -13,10 +13,11 @@ dotenv.config({ path: path.join(__dirname, "../.env") });
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 900,
-    height: 600,
+    width: 1280,
+    height: 800,
+    autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(__dirname, "preload.js"), // 컴파일되면 .js
+      preload: path.join(__dirname, "preload.js"),
     },
   });
   win.loadFile(path.join(__dirname, "../renderer/index.html"));

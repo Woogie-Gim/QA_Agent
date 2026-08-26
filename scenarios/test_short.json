@@ -1,0 +1,6 @@
+{
+  "name": "좌표테스트",
+  "steps": [
+    { "name": "게스트 로그인", "actionHint": "게스트 로그인", "actionType": "tap", "expect": "로그인 선택 화면에 게스트 로그인 버튼이 노출됨", "postDelay": 3.0 }
+  ]
+}
