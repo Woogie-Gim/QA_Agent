@@ -15,6 +15,7 @@ export async function writeReport(
     { header: "스텝", key: "step", width: 8 },
     { header: "스텝명", key: "name", width: 24 },
     { header: "판정", key: "verdict", width: 10 },
+    { header: "시도", key: "tries", width: 8 },
     { header: "근거", key: "reason", width: 40 },
   ];
 
@@ -32,12 +33,19 @@ export async function writeReport(
     const verdictCell = row.getCell("verdict");
     const isPass = r.verdict === "PASS";
     verdictCell.fill = {
-      type: "pattern",
-      pattern: "solid",
+      type: "pattern", pattern: "solid",
       fgColor: { argb: isPass ? "FFC6EFCE" : "FFFFC7CE" },
     };
     verdictCell.font = { bold: true };
     verdictCell.alignment = { horizontal: "center" };
+
+    // 재시도가 있었던 스텝은 노란색으로 표시
+    const triesCell = row.getCell("tries");
+    triesCell.alignment = { horizontal: "center" };
+    if ((r.tries ?? 1) > 1) {
+      triesCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFEB9C" } };
+      triesCell.font = { bold: true };
+    }
   }
 
   // 요약 계산

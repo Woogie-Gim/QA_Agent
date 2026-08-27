@@ -3,7 +3,7 @@ import * as path from "path";
 import { app, BrowserWindow, ipcMain, dialog } from "electron";
 import { getDevices, screenshot, hasDevice, dumpTree, parseElements } from "./adb";
 import { loadScenario } from "./scenario";
-import { runScenario } from "./agent";
+import { runScenario, requestStop } from "./agent";
 import { writeReport } from "./report";
 import { mkdir } from "fs/promises";
 import { judge } from "./vlm";
@@ -95,6 +95,12 @@ ipcMain.handle("test-api", async () => {
   } catch (e) {
     return { ok: false, message: String(e) };
   }
+});
+
+// 실행 중인 시나리오 중지 요청
+ipcMain.handle("stop-scenario", async () => {
+  requestStop();
+  return { ok: true };
 });
 
 app.whenReady().then(createWindow);

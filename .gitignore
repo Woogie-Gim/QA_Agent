@@ -9,7 +9,7 @@ dist/
 
 # 캡처 스크린샷, 리포트 산출물
 reports/*.xlsx
-reports/screenshots/*.png
+reports/*.png
 
 # OS/에디터 파일
 .DS_Store

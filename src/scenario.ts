@@ -9,6 +9,7 @@ export interface Step {
   expect: string;
   postDelay?: number;
   verify?: boolean;
+  retry?: number;
 }
 
 // 시나리오 전체 타입

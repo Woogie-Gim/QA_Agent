@@ -3,24 +3,38 @@ import { judge } from "./vlm";
 import { screenshot, hasDevice, tap, inputText, wait } from "./adb";
 import * as path from "path";
 
+// 스텝 하나의 실행 결과
 export interface StepResult {
   step: number;
   name: string;
   verdict: "PASS" | "FAIL";
   reason: string;
-  x?: number;          // VLM이 탭한 좌표
+  tries?: number;
+  x?: number;
   y?: number;
-  screenshot?: string; // 해당 스텝 스크린샷 경로
+  screenshot?: string;
 }
 
+// 중지 요청 플래그
+let stopRequested = false;
+
+// UI에서 중지 요청 시 호출
+export function requestStop(): void {
+  stopRequested = true;
+}
+
+// 시나리오를 스텝별로 실행. onProgress로 진행 상황을 UI에 흘려보냄
 export async function runScenario(
   scenario: Scenario,
   reportsDir: string,
   onProgress: (r: StepResult) => void
 ): Promise<StepResult[]> {
+  stopRequested = false;
   const results: StepResult[] = [];
 
   for (let i = 0; i < scenario.steps.length; i++) {
+    if (stopRequested) break;
+
     const step = scenario.steps[i];
     let result: StepResult;
 
@@ -32,16 +46,35 @@ export async function runScenario(
         continue;
       }
 
-      // 매 스텝 스크린샷 후 VLM에 좌표와 판정 요청
-      const shot = path.join(reportsDir, `${scenario.name}_${i + 1}.png`);
-      await screenshot(shot);
-      const v = await judge(shot, step);
+      // 요소 미발견 시 재시도. 기본 3회, 시나리오에서 retry로 조정
+      const maxTry = (step.retry ?? 3) + 1;
+      let v = null;
+      let shot = "";
+      let tries = 0;
 
-      if (!v.found) {
-        // 대상 못 찾으면 FAIL, 다음 스텝 진행
-        result = { step: i + 1, name: step.name, verdict: "FAIL", reason: v.reason };
+      for (let t = 1; t <= maxTry; t++) {
+        if (stopRequested) break;
+        tries = t;
+        shot = path.join(reportsDir, `${scenario.name}_${i + 1}.png`);
+        await screenshot(shot);
+        v = await judge(shot, step);
+        if (v.found) break;
+        if (t < maxTry) {
+          onProgress({
+            step: i + 1, name: step.name, verdict: "FAIL",
+            reason: `요소 미발견. 재시도 ${t}/${maxTry - 1}`,
+          });
+          await wait(2.0);
+        }
+      }
+
+      if (!v || !v.found) {
+        result = {
+          step: i + 1, name: step.name, verdict: "FAIL",
+          reason: `${maxTry}회 시도 후 실패: ${v?.reason ?? "판단 없음"}`,
+          tries,
+        };
       } else {
-        // VLM이 준 좌표로 액션 실행
         if (step.actionType === "tap") {
           await tap(v.x, v.y);
         } else if (step.actionType === "input") {
@@ -53,7 +86,7 @@ export async function runScenario(
         result = {
           step: i + 1, name: step.name,
           verdict: v.verdict, reason: v.reason,
-          x: v.x, y: v.y, screenshot: shot,
+          tries, x: v.x, y: v.y, screenshot: shot,
         };
       }
     } catch (e) {
