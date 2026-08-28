@@ -23,14 +23,22 @@ export function requestStop(): void {
   stopRequested = true;
 }
 
+// 실행 통계
+export interface RunStats {
+  elapsedSec: number;
+  apiCalls: number;
+}
+
 // 시나리오를 스텝별로 실행. onProgress로 진행 상황을 UI에 흘려보냄
 export async function runScenario(
   scenario: Scenario,
   reportsDir: string,
   onProgress: (r: StepResult) => void
-): Promise<StepResult[]> {
+): Promise<{ results: StepResult[]; stats: RunStats }> {
   stopRequested = false;
   const results: StepResult[] = [];
+  const startedAt = Date.now();
+  let apiCalls = 0;
 
   for (let i = 0; i < scenario.steps.length; i++) {
     if (stopRequested) break;
@@ -58,6 +66,7 @@ export async function runScenario(
         shot = path.join(reportsDir, `${scenario.name}_${i + 1}.png`);
         await screenshot(shot);
         v = await judge(shot, step);
+        apiCalls++;
         if (v.found) break;
         if (t < maxTry) {
           onProgress({
@@ -90,12 +99,18 @@ export async function runScenario(
         };
       }
     } catch (e) {
-      result = { step: i + 1, name: step.name, verdict: "FAIL", reason: `예외: ${e}` };
+      result = { step: i + 1, name: step.name, verdict: "FAIL", reason: `예외: ${e}`, tries: 0 };
     }
 
     results.push(result);
     onProgress(result);
   }
 
-  return results;
+  return {
+    results,
+    stats: {
+      elapsedSec: Math.round((Date.now() - startedAt) / 1000),
+      apiCalls,
+    },
+  };
 }

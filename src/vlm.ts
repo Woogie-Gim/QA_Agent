@@ -1,7 +1,13 @@
 import { Step } from "./scenario";
 import Anthropic from "@anthropic-ai/sdk";
 import { readFile } from "fs/promises";
-import { getScreenSize } from "./adb";
+import { applyMask, MaskRegion } from "./mask";
+
+// 전송 전 가릴 영역. 비율 기준 (좌상단 기준 x, y, 폭, 높이)
+// 예시: 좌상단 버전 정보 및 GID 표시 영역
+const MASK_REGIONS: MaskRegion[] = [
+  { x: 0, y: 0, width: 0.25, height: 0.2 },
+];
 
 // VLM 판단 결과. 좌표와 검증을 함께 반환
 export interface Verdict {
@@ -19,7 +25,17 @@ export async function judge(shotPath: string, step: Step): Promise<Verdict> {
   if (USE_MOCK) {
     return mockJudge(step);
   }
-  return realJudge(shotPath, step);
+  // API 호출 실패 시 최대 3회까지 재시도
+  let lastError: unknown = null;
+  for (let t = 1; t <= 3; t++) {
+    try {
+      return await realJudge(shotPath, step);
+    } catch (e) {
+      lastError = e;
+      if (t < 3) await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+  throw lastError;
 }
 
 // 목: 화면 중앙 좌표를 반환하는 흉내. input 스텝만 FAIL로 완주 검증
@@ -42,7 +58,10 @@ async function realJudge(shotPath: string, step: Step): Promise<Verdict> {
   const client = new Anthropic();
 
   const size = await getPngSize(shotPath);
-  const imageData = await readFile(shotPath, { encoding: "base64" });
+  // 민감 영역 마스킹 후 전송
+  const maskedPath = shotPath.replace(".png", "_masked.png");
+  const sendPath = await applyMask(shotPath, maskedPath, MASK_REGIONS);
+  const imageData = await readFile(sendPath, { encoding: "base64" });
 
   const userText = `현재 스텝:
 - 대상 요소(actionHint): ${step.actionHint}

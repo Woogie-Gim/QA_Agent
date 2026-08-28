@@ -200,9 +200,22 @@
         addLog(`[${r.verdict}] 스텝${r.step} ${r.name}${coord}${tries} — ${r.reason}`, color);
         if (r.screenshot && r.x != null) showShot(r.screenshot, r.x, r.y);
       });
-      
+
+      let transferNoticeShown = false;
+
       $("run").addEventListener("click", async () => {
         if (!loadedScenario) { addLog("먼저 시나리오를 불러오세요.", "#fbbf24"); return; }
+
+        // 최초 실행 시 외부 전송 고지
+        if (!transferNoticeShown) {
+          const ok = confirm(
+            "실행 중 캡처된 화면 이미지가 외부 AI 서비스로 전송됩니다.\n" +
+            "설정된 민감 영역은 마스킹 처리 후 전송되며 학습에 사용되지 않습니다.\n\n" +
+            "계속하시겠습니까?"
+          );
+          if (!ok) { addLog("실행이 취소되었습니다.", "#fbbf24"); return; }
+          transferNoticeShown = true;
+        }
         const btn = $("run");
         const stopBtn = $("stop");
         btn.disabled = true;
@@ -211,8 +224,8 @@
         $("log").innerHTML = "";
         $("summary").innerHTML = "";
         try {
-          const { report } = await window.api.runScenario(loadedScenario);
-          addLog(`완료: 전체 ${report.total}`, "#fbbf24");
+          const { report, stats } = await window.api.runScenario(loadedScenario);
+          addLog(`완료: 전체 ${report.total} | 소요 ${stats.elapsedSec}초 | API 호출 ${stats.apiCalls}회`, "#fbbf24");
           addLog(`리포트: ${report.path}`, "#60a5fa");
           $("summary").innerHTML =
             `<span class="badge pass">PASS ${report.pass}</span>` +

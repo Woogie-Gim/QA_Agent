@@ -52,16 +52,16 @@ ipcMain.handle("load-scenario", async () => {
 ipcMain.handle("run-scenario", async (event, scenario) => {
   const reportsDir = path.join(__dirname, "../reports");
   // onProgress를 렌더러로 전송. 스텝마다 이벤트 쏨
-  const results = await runScenario(scenario, reportsDir, (r) => {
+  const { results, stats } = await runScenario(scenario, reportsDir, (r) => {
     event.sender.send("step-progress", r);
   });
 
   // 실행 끝나면 엑셀 리포트 저장
-  await mkdir(reportsDir, { recursive: true }); // 폴더 없으면 생성
+  await mkdir(reportsDir, { recursive: true });
   const reportPath = path.join(reportsDir, `${scenario.name}_${Date.now()}.xlsx`);
   const summary = await writeReport(results, scenario.name, reportPath);
 
-  return { results, report: summary };
+  return { results, report: summary, stats };
 });
 
 // 현재 화면의 요소 목록 반환. actionHint 맞추기와 트리 검증용
