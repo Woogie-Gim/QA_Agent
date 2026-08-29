@@ -22,7 +22,7 @@
     { "name": "소환 제단 진입", "actionHint": "소환 제단", "actionType": "tap", "expect": "메인 화면에 소환 제단이 노출됨", "postDelay": 2.0 },
     { "name": "제단 포리 소환 완료", "actionHint": "포리 소환 완료", "actionType": "tap", "expect": "소환 제단 화면에 포리 소환 완료 항목이 노출됨", "postDelay": 2.0 },
     { "name": "포리 배치", "actionHint": "포리 배치", "actionType": "tap", "expect": "포리 배치 버튼이 노출됨", "postDelay": 2.0 },
-    { "name": "포리 숲 서식지 배치", "actionHint": "숲 서식지 배치", "actionType": "tap", "expect": "포리를 배치할 서식지 선택 화면이 노출됨", "postDelay": 5.0 },
+    { "name": "포리 숲 서식지 배치", "actionHint": "화면 중앙의 초록색 원형 배치 구역 (파란 화살표가 가리키는 잔디밭 영역, 화살표 자체가 아님)", "actionType": "tap", "expect": "포리를 배치할 서식지 위치가 화면에 표시됨", "postDelay": 5.0 },
     { "name": "포리 배치 완료", "actionHint": "배치 완료", "actionType": "tap", "expect": "포리 배치 완료 버튼이 노출됨", "postDelay": 2.0 }
   ]
 }

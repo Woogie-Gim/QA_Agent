@@ -5,7 +5,28 @@
   "main": "dist/main.js",
   "scripts": {
     "build": "tsc",
-    "start": "tsc && electron ."
+    "start": "tsc && electron .",
+    "dist": "tsc && electron-builder"
+  },
+  "build": {
+    "appId": "com.qaagent.app",
+    "productName": "QA Agent",
+    "directories": {
+      "output": "dist-app"
+    },
+    "files": [
+      "dist/**/*",
+      "renderer/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      { "from": "scenarios", "to": "scenarios" },
+      { "from": ".env", "to": ".env" }
+    ],
+    "win": {
+      "target": "portable"
+    }
   },
   "keywords": [],
   "author": "",
@@ -14,6 +35,7 @@
   "devDependencies": {
     "@types/node": "^26.2.0",
     "electron": "^43.4.0",
+    "electron-builder": "^26.15.3",
     "tsx": "^4.23.12",
     "typescript": "^5.9.3"
   },
