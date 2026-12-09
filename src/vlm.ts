@@ -2,6 +2,8 @@ import { Step } from "./scenario";
 import Anthropic from "@anthropic-ai/sdk";
 import { readFile } from "fs/promises";
 import { applyMask, MaskRegion } from "./mask";
+import { writeLog, nowKst } from "./logger";
+import path from "path";
 
 // 전송 전 가릴 영역. 비율 기준 (좌상단 기준 x, y, 폭, 높이)
 // 예시: 좌상단 버전 정보 및 GID 표시 영역
@@ -20,6 +22,8 @@ export interface Verdict {
 
 const USE_MOCK = false;
 
+const MODEL = "claude-sonnet-5";
+
 // 스크린샷과 스텝을 받아 대상 좌표와 판정 반환
 export async function judge(shotPath: string, step: Step): Promise<Verdict> {
   if (USE_MOCK) {
@@ -29,7 +33,7 @@ export async function judge(shotPath: string, step: Step): Promise<Verdict> {
   let lastError: unknown = null;
   for (let t = 1; t <= 3; t++) {
     try {
-      return await realJudge(shotPath, step);
+      return await realJudge(shotPath, step, t);
     } catch (e) {
       lastError = e;
       if (t < 3) await new Promise((r) => setTimeout(r, 1500));
@@ -54,8 +58,8 @@ async function getPngSize(filePath: string): Promise<{ width: number; height: nu
 }
 
 // 실제 Claude 호출. USE_MOCK을 false로 바꾸면 활성화
-async function realJudge(shotPath: string, step: Step): Promise<Verdict> {
-  const client = new Anthropic();
+async function realJudge(shotPath: string, step: Step, attempt = 1): Promise<Verdict> {
+  const client = new Anthropic(); // API 키는 환경변수 ANTHROPIC_API_KEY
 
   const size = await getPngSize(shotPath);
   // 민감 영역 마스킹 후 전송
@@ -74,22 +78,44 @@ async function realJudge(shotPath: string, step: Step): Promise<Verdict> {
 
 이 화면에서 대상 요소의 중심 좌표와 판정을 반환하라.`;
 
-  const resp = await client.messages.create({
-    model: "claude-sonnet-5",
-    max_tokens: 1024,
-    system: SYSTEM_PROMPT,
-    messages: [{
-      role: "user",
-      content: [
-        { type: "image", source: { type: "base64", media_type: "image/png", data: imageData } },
-        { type: "text", text: userText },
-      ],
-    }],
-  });
+  const started = Date.now();
+  let raw = "";
+  let errMsg: string | undefined;
 
-  const text = resp.content.find((b) => b.type === "text")?.text ?? "";
-  const clean = text.replace(/```json/g, "").replace(/```/g, "").trim();
-  return JSON.parse(clean) as Verdict;
+  try {
+    const resp = await client.messages.create({
+      model: MODEL,
+      max_tokens: 1024,
+      system: SYSTEM_PROMPT,
+      messages: [{
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: "image/png", data: imageData } },
+          { type: "text", text: userText },
+        ],
+      }],
+    });
+
+    raw = resp.content.find((b) => b.type === "text")?.text ?? "";
+    const clean = raw.replace(/```json/g, "").replace(/```/g, "").trim();
+    return JSON.parse(clean) as Verdict;
+  } catch (e) {
+    errMsg = e instanceof Error ? e.message : String(e);
+    throw e;
+  } finally {
+    // 성공 실패 모두 전송 이력 기록
+    await writeLog({
+      time: nowKst(),
+      step: step.name,
+      attempt,
+      model: MODEL,
+      image: path.basename(sendPath),
+      prompt: userText,
+      response: raw,
+      error: errMsg,
+      elapsedMs: Date.now() - started,
+    });
+  }
 }
 
 const SYSTEM_PROMPT = `너는 모바일 게임 QA 자동화 에이전트다.

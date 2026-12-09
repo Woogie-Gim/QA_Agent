@@ -14,4 +14,9 @@ reports/*.png
 # OS/에디터 파일
 .DS_Store
 Thumbs.db
-.vscode/
+
+# Build outputs
+dist-app/
+reports/
+node_modules/
+.env

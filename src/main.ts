@@ -7,9 +7,19 @@ import { runScenario, requestStop } from "./agent";
 import { writeReport } from "./report";
 import { mkdir } from "fs/promises";
 import { judge } from "./vlm";
+import { initLogger } from "./logger";
 
-// .env 로드. 다른 모듈보다 먼저 실행되어야 함
-dotenv.config({ path: path.join(__dirname, "../.env") });
+// 패키징 시 extraResources는 resources 폴더에 복사됨
+const baseDir = app.isPackaged
+  ? process.resourcesPath              // resources 폴더
+  : path.join(__dirname, "..");        // 개발 시 프로젝트 루트
+
+// 산출물은 실행 파일 옆에 두어 접근성 확보
+const outputDir = app.isPackaged
+  ? path.dirname(app.getPath("exe"))
+  : path.join(__dirname, "..");
+
+const reportsDir = path.join(outputDir, "reports");
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -30,18 +40,19 @@ ipcMain.handle("get-devices", async () => {
 
 // 스크린샷 찍어서 reports 폴더에 저장
 ipcMain.handle("take-screenshot", async () => {
-  // 기기 없으면 에러 대신 상태 객체 반환. UI가 판단하게
   if (!(await hasDevice())) {
     return { ok: false, message: "연결된 기기가 없습니다." };
   }
-  const savePath = path.join(__dirname, "../reports", `shot_${Date.now()}.png`);
+  await mkdir(reportsDir, { recursive: true });
+  const savePath = path.join(reportsDir, `shot_${Date.now()}.png`);
   const saved = await screenshot(savePath);
   return { ok: true, path: saved };
 });
+
 // 파일 선택창 열어서 시나리오 JSON 불러오기
 ipcMain.handle("load-scenario", async () => {
   const result = await dialog.showOpenDialog({
-    defaultPath: path.join(__dirname, "../scenarios"), // scenarios 폴더에서 시작
+    defaultPath: path.join(baseDir, "scenarios"), // scenarios 폴더에서 시작
     properties: ["openFile"],
     filters: [{ name: "JSON", extensions: ["json"] }],
   });
@@ -49,15 +60,22 @@ ipcMain.handle("load-scenario", async () => {
   return await loadScenario(result.filePaths[0]);
 });
 
+// .env 로드. 다른 모듈보다 먼저 실행되어야 함
+dotenv.config({ path: path.join(baseDir, ".env") });
+
 ipcMain.handle("run-scenario", async (event, scenario) => {
-  const reportsDir = path.join(__dirname, "../reports");
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return { error: "API 키가 설정되지 않았습니다. resources 폴더의 .env 파일을 확인하세요." };
+  }
+  // 스크린샷 저장 전에 폴더 보장
+  await mkdir(reportsDir, { recursive: true });
+
   // onProgress를 렌더러로 전송. 스텝마다 이벤트 쏨
   const { results, stats } = await runScenario(scenario, reportsDir, (r) => {
     event.sender.send("step-progress", r);
   });
 
   // 실행 끝나면 엑셀 리포트 저장
-  await mkdir(reportsDir, { recursive: true });
   const reportPath = path.join(reportsDir, `${scenario.name}_${Date.now()}.xlsx`);
   const summary = await writeReport(results, scenario.name, reportPath);
 
@@ -75,11 +93,17 @@ ipcMain.handle("inspect-tree", async () => {
 
 // API 연결 확인. 스크린샷 한 장으로 단발 호출
 ipcMain.handle("test-api", async () => {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return {
+      ok: false,
+      message: "API 키가 설정되지 않았습니다. resources 폴더에 .env 파일을 만들고 ANTHROPIC_API_KEY를 입력하세요.",
+    };
+  }
   if (!(await hasDevice())) {
     return { ok: false, message: "연결된 기기가 없습니다." };
   }
-  const shotPath = path.join(__dirname, "../reports", `apitest_${Date.now()}.png`);
-  await mkdir(path.join(__dirname, "../reports"), { recursive: true });
+  await mkdir(reportsDir, { recursive: true });
+  const shotPath = path.join(reportsDir, `apitest_${Date.now()}.png`);
   await screenshot(shotPath);
 
   const testStep = {
@@ -103,7 +127,11 @@ ipcMain.handle("stop-scenario", async () => {
   return { ok: true };
 });
 
-app.whenReady().then(createWindow);
+// 앱 시작 시 로그 폴더 초기화 후 창 생성
+app.whenReady().then(async () => {
+  await initLogger(path.join(reportsDir, "logs"));
+  createWindow();
+});
 
 // 모든 창 닫히면 앱 종료 (mac 제외 관례)
 app.on("window-all-closed", () => {
